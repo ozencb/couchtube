@@ -91,6 +91,11 @@ func main() {
 		writeGuard = middleware.EditorGuardOff
 	}
 
+	listGuard := middleware.EditorGuardEnabled
+	if config.GetEditorMode() == "readonly" {
+		listGuard = middleware.EditorGuardReadOnly
+	}
+
 	staticFs := http.FileServer(http.Dir("./static"))
 	rootHandler := staticFs.ServeHTTP
 	if config.GetEditorMode() == "off" {
@@ -107,8 +112,8 @@ func main() {
 		{Path: "/", Handler: rootHandler},
 		{Path: "/api/channels", Handler: mediaHandler.FetchAllChannels},
 		{Path: "/api/current-video", Handler: mediaHandler.GetCurrentVideo},
-		{Path: "/api/submit-list", Handler: mediaHandler.SubmitList},
-		{Path: "/api/invalidate-video", Handler: mediaHandler.InvalidateVideo},
+		{Path: "/api/submit-list", Handler: listGuard(mediaHandler.SubmitList)},
+		{Path: "/api/invalidate-video", Handler: listGuard(mediaHandler.InvalidateVideo)},
 		{Path: "/api/config", Handler: handlers.GetConfigs},
 		{Path: "/api/load-defaults", Handler: editorHandler.LoadDefaults, EditorWrite: true},
 		{Path: "/api/editor/channels", Handler: editorHandler.HandleChannels, EditorRead: true, EditorWrite: true},

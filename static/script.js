@@ -61,11 +61,35 @@ const fetchCurrentVideo = async (channelId, videoId) => {
   return data.video || null;
 };
 
+const skipUnavailableVideo = async (state) => {
+  const { currentChannel, currentVideo, unavailableVideoIds } = state;
+  unavailableVideoIds.add(currentVideo.id);
+
+  let nextVideo = currentVideo;
+  do {
+    nextVideo = await fetchCurrentVideo(currentChannel.id, nextVideo.id);
+  } while (
+    nextVideo &&
+    nextVideo.id !== currentVideo.id &&
+    unavailableVideoIds.has(nextVideo.id)
+  );
+
+  if (!nextVideo || nextVideo.id === currentVideo.id) return;
+  cueVideo(state, nextVideo);
+  state.currentVideo = nextVideo;
+};
+
 const handleUnavailableVideo = async (state) => {
   const url = `${INVALIDATE_VIDEO_ENDPOINT}?video-id=${state.currentVideo.id}`;
   const res = await fetch(url, {
     method: 'DELETE'
   });
+
+  if (!res.ok) {
+    await skipUnavailableVideo(state);
+    return;
+  }
+
   const data = await res.json();
 
   if (data.success) {
@@ -506,6 +530,7 @@ const initApp = async (playerElementId) => {
     isInteracted: false,
     currentVideoName: '',
     videoCheckIntervalId: null,
+    unavailableVideoIds: new Set(),
   };
 
   addEventListeners(state);
